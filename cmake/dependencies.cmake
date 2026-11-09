@@ -70,11 +70,15 @@ else()
   set(bootstrap_cmd env B2_DONT_EMBED_MANIFEST=true ./bootstrap.sh)
 endif()
 
+find_package(Boost 1.90.0 COMPONENTS charconv)
+if (Boost_INCLUDE_DIR)
+  add_library(boost INTERFACE)
+  target_include_directories(boost INTERFACE ${Boost_INCLUDE_DIR})
+  target_link_libraries(boost INTERFACE Boost::charconv)
+else ()
+
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/boost_root/${b2_exe}
-#  COMMAND git submodule init libs/stl_interfaces
-#  COMMAND git submodule init libs/container
-  COMMAND git submodule init libs/parser
   COMMAND git submodule init libs/assert
   COMMAND git submodule init libs/config
   COMMAND git submodule init libs/core
@@ -91,6 +95,8 @@ add_custom_command(
 add_library(boost INTERFACE)
 add_dependencies(boost boost_clone_deps)
 target_include_directories(boost INTERFACE ${CMAKE_BINARY_DIR}/boost_root)
+
+endif()
 
 ###############################################################################
 # Boost.Text (Proposed)
@@ -114,5 +120,5 @@ target_include_directories(gtest_main INTERFACE ${CMAKE_HOME_DIRECTORY}/googlete
 ###############################################################################
 # Google Benchmark
 ###############################################################################
-add_subdirectory(${CMAKE_SOURCE_DIR}/benchmark-v1.1.0)
-target_include_directories(benchmark INTERFACE ${CMAKE_HOME_DIRECTORY}/benchmark-v1.1.0/include)
+#add_subdirectory(${CMAKE_SOURCE_DIR}/benchmark-v1.1.0)
+#target_include_directories(benchmark INTERFACE ${CMAKE_HOME_DIRECTORY}/benchmark-v1.1.0/include)

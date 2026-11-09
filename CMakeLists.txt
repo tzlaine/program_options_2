@@ -8,6 +8,9 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 set(CXX_STD 20 CACHE STRING "Set to 14, 17, etc., to enable C++14, C++17, etc.")
 message("-- Using -std=c++${CXX_STD}")
 
+# Enforces -std=c++X instead of -std=gnu++X.
+set(CMAKE_CXX_EXTENSIONS false)
+
 # to just check the different frontend flavours we could use the following code
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     get_filename_component(CNAME "${CMAKE_CXX_COMPILER}" NAME)
@@ -51,6 +54,7 @@ target_link_libraries(program_options_2 INTERFACE boost)
 if (CMAKE_SYSTEM_NAME STREQUAL Linux)
     target_compile_options(program_options_2 INTERFACE -ftemplate-backtrace-limit=0)
 endif()
+target_compile_options(program_options_2 INTERFACE -freflection)
 
 
 ##################################################
