@@ -14,12 +14,16 @@ add_executable(
     compile_tests
     compile_tests_main.cpp
 )
-set_property(TARGET compile_tests PROPERTY CXX_STANDARD ${CXX_STD})
+if (CXX_STD LESS_EQUAL 26)
+    set_property(TARGET compile_tests PROPERTY CXX_STANDARD ${CXX_STD})
+endif()
 target_link_libraries(compile_tests program_options_2)
 
 macro(add_test_executable name)
     add_executable(${name} ${name}.cpp)
-    set_property(TARGET ${name} PROPERTY CXX_STANDARD ${CXX_STD})
+    if (CXX_STD LESS_EQUAL 26)
+        set_property(TARGET ${name} PROPERTY CXX_STANDARD ${CXX_STD})
+    endif()
     target_link_libraries(${name} program_options_2 ${Boost_LIBRARIES} gtest gtest_main ${link_flags})
     target_compile_options(${name} PRIVATE ${link_flags})
     if (MSVC)
