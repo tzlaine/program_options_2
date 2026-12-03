@@ -17,16 +17,17 @@ namespace boost { namespace program_options_2 {
 
     namespace detail {
         inline bool valid_nonpositional_names(
-            std::string_view names, customizable_strings const & strings)
+            std::string_view names, configuration const & config)
         {
             if (detail::contains_ws(names))
                 return false;
-            for (auto name : detail::names_view(names)) {
-                if (name == strings.short_option_prefix)
+            for (auto name_ : detail::names_view(names)) {
+                auto const name = std::string_view(name_);
+                if (name == config.short_option_prefix)
                     return false;
-                if (name == strings.long_option_prefix)
+                if (name == config.long_option_prefix)
                     return false;
-                if (!detail::leading_dash(name, strings))
+                if (!detail::leading_dash(name, config))
                     return false;
             }
             return true;
@@ -46,7 +47,7 @@ namespace boost { namespace program_options_2 {
             {
                 BOOST_ASSERT(
                     opt.positional !=
-                        detail::valid_nonpositional_names(opt.names, strings) &&
+                        detail::valid_nonpositional_names(opt.names, config) &&
                     "Whether an option is considered positional must match its "
                     "name.");
 
@@ -72,7 +73,7 @@ namespace boost { namespace program_options_2 {
                                   typename Option::value_type,
                                   no_value>) {
                     BOOST_ASSERT(
-                        !detail::positional(opt, strings) &&
+                        !detail::positional(opt, config) &&
                         "It looks like you're trying to give a positional a "
                         "default value, but that makes no sense");
                 }
@@ -80,10 +81,10 @@ namespace boost { namespace program_options_2 {
                 if (opt.action == action_kind::count) {
                     BOOST_ASSERT(
                         detail::short_(
-                            detail::first_short_name(opt.names, strings),
-                            strings) &&
-                        detail::first_short_name(opt.names, strings).size() ==
-                            strings.short_option_prefix.size() + 1 &&
+                            detail::first_short_name(opt.names, config),
+                            config) &&
+                        detail::first_short_name(opt.names, config).size() ==
+                            config.short_option_prefix.size() + 1 &&
                         "For a counted flag, the first short name in names "
                         "must be of the form '-<name>', where '<name>' is a "
                         "single character.");
@@ -108,7 +109,7 @@ namespace boost { namespace program_options_2 {
                 if constexpr (is_command<std::remove_cvref_t<decltype(group)>>::
                                   value) {
                     BOOST_ASSERT(
-                        detail::positional(group.names, strings) &&
+                        detail::positional(group.names, config) &&
                         "Command names must not start with an option prefix.");
                 }
                 BOOST_ASSERT(
@@ -119,15 +120,15 @@ namespace boost { namespace program_options_2 {
                 return hana::unpack(group.options, *this);
             }
 
-            customizable_strings const & strings;
+            configuration const & config;
             bool already_saw_remainder_ = false;
         };
 
         template<typename... Options>
         void check_options(
-            customizable_strings const & strings, Options const &... opts)
+            configuration const & config, Options const &... opts)
         {
-            option_checker check{strings};
+            option_checker check{config};
             check(opts...);
         }
     }
@@ -261,11 +262,6 @@ namespace boost { namespace program_options_2 {
         return {name, help_text, detail::action_kind::insert, zero_or_more};
     }
 
-    // TODO: Add built-in handling of "--" on the command line, when
-    // positional args are in play?  If not, provide an example that
-    // demonstrates how simple it is to configure to take "--" followed by an
-    // arbitrary number of args.
-
     /** Returns an optional option that acts as a boolean flag.  The value of
         the flag is considered to be `true` if the flag appears in the input,
         and `false` otherwise. */
@@ -343,14 +339,14 @@ namespace boost { namespace program_options_2 {
         std::string_view help_text =
             "Load the given response file, and parse the options it contains; "
             "'@file' works as well",
-        customizable_strings const & strings = customizable_strings{})
+        configuration const & config = configuration{})
     {
         auto opt = detail::option<detail::option_kind::argument, void>{
             names, help_text, detail::action_kind::response_file, 1};
 
-        auto not_found_str = strings.file_not_found;
-        auto not_a_file_str = strings.found_directory_not_file;
-        auto cannot_read_str = strings.cannot_read;
+        auto not_found_str = config.file_not_found;
+        auto not_a_file_str = config.found_directory_not_file;
+        auto cannot_read_str = config.cannot_read;
         std::string scratch;
         auto f = [not_found_str, not_a_file_str, cannot_read_str, scratch](
                      auto sv) mutable {

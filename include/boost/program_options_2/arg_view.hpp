@@ -11,6 +11,7 @@
 #include <boost/assert.hpp>
 #include <boost/stl_interfaces/iterator_interface.hpp>
 #include <boost/stl_interfaces/view_interface.hpp>
+#include <boost/text/transcode_view.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -26,14 +27,23 @@ namespace boost { namespace program_options_2 {
         template<typename Char>
         struct arg_iter : stl_interfaces::proxy_iterator_interface<
                               std::random_access_iterator_tag,
-                              std::basic_string_view<Char>>
+                              std::string_view>
         {
             arg_iter() = default;
-            arg_iter(Char const ** ptr) : it_(ptr) { BOOST_ASSERT(ptr); }
+            arg_iter(Char ** ptr, std::string & scratch) :
+                it_(ptr), scratch_(&scratch)
+            {
+                BOOST_ASSERT(ptr);
+            }
 
-            std::basic_string_view<Char> operator*() const { return {*it_}; }
+            std::string_view operator*() const
+            {
+                scratch_->assign_range(
+                    std::basic_string_view(*it_) | text::as_utf8);
+                return *scratch_;
+            }
 
-            stl_interfaces::proxy_arrow_result<std::basic_string_view<Char>>
+            stl_interfaces::proxy_arrow_result<std::string_view>
             operator->() const
             {
                 return {operator*()};
@@ -41,9 +51,10 @@ namespace boost { namespace program_options_2 {
 
         private:
             friend stl_interfaces::access;
-            Char const **& base_reference() noexcept { return it_; }
-            Char const ** base_reference() const noexcept { return it_; }
-            Char const ** it_;
+            Char **& base_reference() noexcept { return it_; }
+            Char ** base_reference() const noexcept { return it_; }
+            Char ** it_ = nullptr;
+            std::string * scratch_ = nullptr;
         };
     }
 
@@ -54,40 +65,47 @@ namespace boost { namespace program_options_2 {
     {
         using iterator = detail::arg_iter<Char>;
 
-        arg_view() = default;
-        arg_view(int argc, Char const ** argv) :
-            first_(argv), last_(argv + argc)
+        arg_view() : scratch_(std::make_unique<std::string>()) {}
+        arg_view(int argc, Char ** argv) :
+            argc_(argc), argv_(argv), scratch_(std::make_unique<std::string>())
         {}
 
-        iterator begin() const { return first_; }
-        iterator end() const { return last_; }
+        iterator begin() const { return iterator(argv_, *scratch_); }
+        iterator end() const { return iterator(argv_ + argc_, *scratch_); }
 
     private:
-        iterator first_;
-        iterator last_;
+        int argc_ = 0;
+        Char ** argv_ = nullptr;
+        std::unique_ptr<std::string> scratch_{};
     };
 
 #if defined(BOOST_PROGRAM_OPTIONS_2_DOXYGEN) || defined(_MSC_VER)
 
-    namespace detial {
+    namespace detail {
         template<typename Char>
         struct winmain_arg_iter : stl_interfaces::proxy_iterator_interface<
                                       std::forward_iterator_tag,
-                                      std::basic_string_view<Char>>
+                                      std::string_view>
         {
             winmain_arg_iter() = default;
 
             explicit winmain_arg_iter(
-                Char const * ptr, std::basc_string<Char> & current) :
-                ptr_(ptr), current_(current)
+                Char const * ptr,
+                std::basic_string<Char> & current,
+                std::string & scratch) :
+                ptr_(ptr), current_(&current), scratch_(&scratch)
             {
                 BOOST_ASSERT(ptr);
                 operator++();
             }
 
-            std::basic_string_view<Char> operator*() const { return *current_; }
+            std::string_view operator*() const
+            {
+                scratch_->assign_range(*current_ | text::as_utf8);
+                return *scratch_;
+            }
 
-            stl_interfaces::proxy_arrow_result<std::basic_string_view<Char>>
+            stl_interfaces::proxy_arrow_result<std::string_view>
             operator->() const
             {
                 return {operator*()};
@@ -147,12 +165,13 @@ namespace boost { namespace program_options_2 {
 
             using base_type = stl_interfaces::proxy_iterator_interface<
                 std::forward_iterator_tag,
-                std::basic_string_view<Char>>;
+                std::string_view>;
             using base_type::operator++;
 
         private:
             Char const * ptr_ = nullptr;
-            std::basc_string<Char> * current_ = nullptr;
+            std::basic_string<Char> * current_ = nullptr;
+            std::string * scratch_ = nullptr;
         };
     }
 
@@ -164,16 +183,23 @@ namespace boost { namespace program_options_2 {
     {
         using iterator = winmain_arg_iter<Char>;
 
-        winmain_arg_view() = default;
-        winmain_arg_view(Char const * args) : current_(), first_(args, current_)
+        winmain_arg_view() :
+            current_(std::make_unique<std::basic_string<Char>>()),
+            scratch_(std::make_unique<std::string>())
+        {}
+        winmain_arg_view(Char const * args) :
+            args_(args),
+            current_(std::make_unique<std::basic_string<Char>>()),
+            scratch_(std::make_unique<std::string>())
         {}
 
-        iterator begin() const { return first_; }
+        iterator begin() const { return iterator(args_, *current_, *scratch_); }
         text::null_sentinel end() const { return text::null_sentinel{}; }
 
     private:
-        std::basc_string<Char> current_;
-        detail::iterator first_;
+        Char const * args_ = nullptr;
+        std::unique_ptr<std::basic_string<Char>> current_;
+        std::unique_ptr<std::string> scratch_{};
     };
 
 #endif
@@ -190,22 +216,23 @@ namespace boost { namespace program_options_2 {
             response_file_arg_iter() = default;
 
             explicit response_file_arg_iter(
-                IStreamIter it, std::string & current) :
-                it_(it), current_(&current)
+                IStreamIter it, std::string & scratch) :
+                it_(it), scratch_(&scratch)
             {
                 operator++();
             }
 
-            std::string_view operator*() const { return *current_; }
+            std::string_view operator*() const { return *scratch_; }
 
-            stl_interfaces::proxy_arrow_result<std::string_view> operator->() const
+            stl_interfaces::proxy_arrow_result<std::string_view>
+            operator->() const
             {
                 return {operator*()};
             }
 
             response_file_arg_iter & operator++()
             {
-                current_->clear();
+                scratch_->clear();
 
                 IStreamIter last;
                 auto skip_comment = [&] {
@@ -233,10 +260,10 @@ namespace boost { namespace program_options_2 {
                 };
                 auto final_business = [&] {
                     skip();
-                    if (2u <= current_->size() && current_->front() == '"' &&
-                        current_->back() == '"') {
-                        *current_ = std::string_view(
-                            current_->data() + 1, current_->size() - 2);
+                    if (2u <= scratch_->size() && scratch_->front() == '"' &&
+                        scratch_->back() == '"') {
+                        *scratch_ = std::string_view(
+                            scratch_->data() + 1, scratch_->size() - 2);
                     }
                     if (it_ == last)
                         just_before_end_ = true;
@@ -253,7 +280,7 @@ namespace boost { namespace program_options_2 {
                 while (it_ != last) {
                     char const c = *it_++;
                     if (c == '"') { // unescaped quote
-                        *current_ += c;
+                        *scratch_ += c;
                         in_quotes = !in_quotes;
                         if (!in_quotes) {
                             final_business();
@@ -261,12 +288,12 @@ namespace boost { namespace program_options_2 {
                         }
                     } else if (in_quotes && c == '\\') {
                         if (it_ == last) {
-                            *current_ += c;
+                            *scratch_ += c;
                         } else {
                             char const next_c = *it_++;
                             if (next_c != '\\' && next_c != '"')
-                                *current_ += c;
-                            *current_ += next_c;
+                                *scratch_ += c;
+                            *scratch_ += next_c;
                         }
                     } else if (std::isspace((unsigned char)c) && !in_quotes) {
                         final_business();
@@ -275,7 +302,7 @@ namespace boost { namespace program_options_2 {
                         final_business();
                         return *this;
                     } else {
-                        *current_ += c;
+                        *scratch_ += c;
                     }
                 }
 
@@ -297,7 +324,7 @@ namespace boost { namespace program_options_2 {
 
         private:
             IStreamIter it_;
-            std::string * current_ = nullptr;
+            std::string * scratch_ = nullptr;
             bool just_before_end_ = false;
         };
 
@@ -307,17 +334,18 @@ namespace boost { namespace program_options_2 {
             using iterator =
                 response_file_arg_iter<std::istream_iterator<char>>;
 
-            response_file_arg_view() = default;
+            response_file_arg_view() : scratch_(std::make_unique<std::string>())
+            {}
             response_file_arg_view(std::istream & is) :
-                current_(), first_(std::istream_iterator<char>(is), current_)
+                is_(&is), scratch_(std::make_unique<std::string>())
             {}
 
-            iterator begin() const { return first_; }
+            iterator begin() const { return iterator(*is_, *scratch_); }
             iterator end() const { return {}; }
 
         private:
-            std::string current_;
-            iterator first_;
+            std::istream * is_ = nullptr;
+            std::unique_ptr<std::string> scratch_{};
         };
     }
 

@@ -27,9 +27,9 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Args>
     bool argv_contains_default_help_flag(
-        customizable_strings const & strings, Args const & args)
+        configuration const & config, Args const & args)
     {
-        auto const names = names_view(strings.default_help_names);
+        auto const names = names_view(config.default_help_names);
         for (auto arg : args) {
             for (auto name : names) {
                 if (std::ranges::equal(
@@ -283,7 +283,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     void validate(
         Option const & opt,
         Attr const & attr,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (!std::is_same_v<
                           typename Option::validator_type,
@@ -296,13 +296,13 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Char>
     void print_parse_error(
-        customizable_strings const & strings,
+        configuration const & config,
         std::basic_ostream<Char> & os,
         parse_option_error error,
         std::basic_string_view<Char> cl_arg_or_opt_name,
         std::basic_string_view<Char> opt_name = {})
     {
-        auto const error_str = strings.parse_errors[(int)error - 1];
+        auto const error_str = config.parse_errors[(int)error - 1];
         detail::print_placeholder_string(
             os, error_str, cl_arg_or_opt_name, opt_name);
     }
@@ -329,9 +329,6 @@ namespace boost { namespace program_options_2 { namespace detail {
         }
     }
 
-    // TODO: Test that this works, by using an option with UTF-8
-    // std::string_view choices, matched to wchar_t command line args on
-    // Windows.
     template<typename T, typename U>
     bool transcoding_compare(T const & t, U const & u)
     {
@@ -349,7 +346,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         Option const & opt,
         Result & result,
         parse_option_error & error,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (detail::has_choices<Option>()) {
             return [&opt, &result, &error](auto & ctx) {
@@ -388,7 +385,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         Option const & opt,
         Result & result,
         parse_option_error & error,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (detail::has_choices<Option>()) {
             return detail::parser_for<Char, typename Option::choice_type>()
@@ -403,7 +400,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Char, typename HelpOption, typename... Options>
     void handle_help_option(
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         std::basic_string_view<Char> argv0,
         std::basic_string_view<Char> program_desc,
@@ -424,7 +421,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             parse_contexts_vec const parse_contexts;
             detail::print_help_and_exit(
                 0,
-                strings,
+                config,
                 argv0,
                 program_desc,
                 os,
@@ -453,7 +450,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Char, typename... Options>
     void handle_validation_error(
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         std::basic_string_view<Char> argv0,
         std::basic_string_view<Char> program_desc,
@@ -469,7 +466,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         os << '\n';
         detail::print_help_and_exit(
             1,
-            strings,
+            config,
             argv0,
             program_desc,
             os,
@@ -504,7 +501,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         template<typename... Options>
         bool operator()(Options const &... opts)
         {
-            if (!detail::leading_dash(arg, strings))
+            if (!detail::leading_dash(arg, config))
                 return false;
             return (single(opts) || ...);
         }
@@ -519,17 +516,16 @@ namespace boost { namespace program_options_2 { namespace detail {
         }
 
         std::basic_string_view<Char> arg;
-        customizable_strings const & strings;
+        configuration const & config;
     };
 
-    // TODO: This should maybe use a trie (pending perf testing, of course).
     template<typename StringView, typename... Options>
     bool known_dashed_argument(
         StringView arg,
-        customizable_strings const & strings,
+        configuration const & config,
         Options const &... opts)
     {
-        known_dashed_argument_impl impl{detail::make_string_view(arg), strings};
+        known_dashed_argument_impl impl{detail::make_string_view(arg), config};
         return impl(opts...);
     }
 
@@ -544,7 +540,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         typename ResultType,
         typename... Options>
     parse_option_result parse_option(
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         std::basic_string_view<Char> argv0,
         std::basic_string_view<Char> program_desc,
@@ -564,11 +560,11 @@ namespace boost { namespace program_options_2 { namespace detail {
             return {};
 
         auto next = parse_option_result::no_match_keep_parsing;
-        if (!detail::positional(opt, strings)) {
+        if (!detail::positional(opt, config)) {
             if (opt.action == action_kind::count) {
                 // Special case: parse the repetitions of a counted flag
                 // differently.
-                auto short_flag = detail::first_short_name(opt.names, strings);
+                auto short_flag = detail::first_short_name(opt.names, config);
                 BOOST_ASSERT(short_flag.size() == 2u);
                 if (!first->empty() && first->front() == '-') {
                     int const count = std::count(
@@ -583,7 +579,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                 }
             }
 
-            if (!detail::known_dashed_argument(*first, strings, opt))
+            if (!detail::known_dashed_argument(*first, config, opt))
                 return {};
 
             if (0 <= exclusives_group) {
@@ -620,7 +616,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             // option, handle this now and exit.
             if (opt.action == action_kind::help) {
                 detail::handle_help_option(
-                    strings,
+                    config,
                     deserializing,
                     argv0,
                     program_desc,
@@ -666,7 +662,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         auto handle_validation_error_ =
             [&](std::basic_string_view<Char> validation_error) {
                 detail::handle_validation_error(
-                    strings,
+                    config,
                     deserializing,
                     argv0,
                     program_desc,
@@ -696,7 +692,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         std::basic_string_view<Char> validation_error;
         auto const parser =
             detail::parser_for<Char>(opt, result, error, validation_error);
-        if (!detail::known_dashed_argument(*first, strings, opts...) &&
+        if (!detail::known_dashed_argument(*first, config, opts...) &&
             parser::parse(*first, parser)) {
             if (!validation_error.empty()) {
                 handle_validation_error_(validation_error);
@@ -707,7 +703,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             ++first;
             ++reps;
             for (; reps < max_reps && first != last &&
-                   !detail::known_dashed_argument(*first, strings, opts...);
+                   !detail::known_dashed_argument(*first, config, opts...);
                  ++reps, ++first) {
                 if (!parser::parse(*first, parser)) {
                     if (error == parse_option_error::none)
@@ -728,7 +724,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
         if (min_reps <= reps && reps <= max_reps) {
             next = parse_option_result::match_keep_parsing;
-            if (detail::positional(opt, strings))
+            if (detail::positional(opt, config))
                 ++next_positional;
             return {next};
         }
@@ -754,11 +750,11 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename OptTuple>
     std::string_view positional_name(
-        OptTuple const & opt_tuple, int i, customizable_strings const & strings)
+        OptTuple const & opt_tuple, int i, configuration const & config)
     {
         std::string_view retval;
         hana::for_each(opt_tuple, [&](auto const & opt) {
-            if (detail::positional(opt, strings)) {
+            if (detail::positional(opt, config)) {
                 if (!i--)
                     retval = opt.names;
             }
@@ -776,7 +772,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     parse_option_result parse_options_into_impl(
         Accessor accessor,
         int & next_positional,
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         bool final_parse_step,
         ArgsIter & first,
@@ -795,7 +791,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         auto parse_option_ =
             [&](auto & first, auto last, auto const & opt, auto & result) {
                 return detail::parse_option<Char>(
-                    strings,
+                    config,
                     deserializing,
                     argv0,
                     program_desc,
@@ -816,7 +812,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             auto const arg_utf8 = text::as_utf8(*sv_it);
             std::string arg(arg_utf8.begin(), arg_utf8.end());
             if (detail::transcoded_starts_with(
-                    arg, strings.response_file_prefix)) {
+                    arg, config.response_file_prefix)) {
                 arg.erase(arg.begin());
             }
             std::ifstream ifs(arg.c_str());
@@ -827,7 +823,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             detail::parse_options_into_impl(
                 accessor,
                 next_positional,
-                strings,
+                config,
                 deserializing,
                 final_parse_step,
                 file_first,
@@ -849,17 +845,17 @@ namespace boost { namespace program_options_2 { namespace detail {
 
         while (first != last) {
             // Special case: an arg starting with the response file prefix.
-            if (!strings.response_file_note.empty() &&
+            if (!config.response_file_note.empty() &&
                 detail::transcoded_starts_with(
-                    *first, strings.response_file_prefix)) {
+                    *first, config.response_file_prefix)) {
                 auto const response_file_opt =
-                    program_options_2::response_file("-d", "Dummy.", strings);
+                    program_options_2::response_file("-d", "Dummy.", config);
                 validation_result const validation =
                     response_file_opt.validator(
-                        first->substr(strings.response_file_prefix.size()));
+                        first->substr(config.response_file_prefix.size()));
                 if (!validation.valid) {
                     detail::handle_validation_error(
-                        strings,
+                        config,
                         deserializing,
                         argv0,
                         program_desc,
@@ -884,7 +880,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             auto parse_leaf_opt = [&](auto i, auto const & opt) {
                 // Skip this option if it is a positional we've already
                 // processed.
-                if (detail::positional(opt, strings)) {
+                if (detail::positional(opt, config)) {
                     ++positional_index;
                     if (positional_index < next_positional)
                         return;
@@ -941,7 +937,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                                 return accessor(opt, i);
                             },
                             next_positional,
-                            strings,
+                            config,
                             deserializing,
                             final_parse_step,
                             first,
@@ -994,7 +990,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     parse_option_result parse_options_into(
         Accessor accessor,
         int & next_positional,
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         bool final_parse_step,
         std::basic_string_view<Char> argv0,
@@ -1019,11 +1015,11 @@ namespace boost { namespace program_options_2 { namespace detail {
             if (deserializing)
                 return;
             detail::print_parse_error(
-                strings, os, error, cl_arg_or_opt_name, opt_name);
+                config, os, error, cl_arg_or_opt_name, opt_name);
             os << '\n';
             detail::print_help_and_exit(
                 1,
-                strings,
+                config,
                 argv0,
                 program_desc,
                 os,
@@ -1035,7 +1031,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         auto const impl_result = detail::parse_options_into_impl(
             accessor,
             next_positional,
-            strings,
+            config,
             deserializing,
             final_parse_step,
             first,
@@ -1059,7 +1055,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             std::basic_ostringstream<Char> oss;
             detail::print_uppercase(
                 oss,
-                detail::positional_name(opt_tuple, next_positional, strings));
+                detail::positional_name(opt_tuple, next_positional, config));
             fail(parse_option_error::missing_positional, oss.str());
         }
 
@@ -1098,7 +1094,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Char, typename Args, typename... Options>
     auto parse_options_as_tuple(
-        customizable_strings const & strings,
+        configuration const & config,
         Args const & args,
         std::basic_string_view<Char> program_desc,
         std::basic_ostream<Char> & os,
@@ -1123,7 +1119,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                 return result[i];
             },
             next_positional,
-            strings,
+            config,
             false,
             true,
             argv0,
@@ -1145,48 +1141,48 @@ namespace boost { namespace program_options_2 { namespace detail {
     template<typename Map>
     struct map_lookup<Map, std::string>
     {
-        map_lookup(Map & m, customizable_strings const & strings) :
-            m_(m), strings_(strings)
+        map_lookup(Map & m, configuration const & config) :
+            m_(m), config_(config)
         {}
         template<typename Option>
         auto find(Option const & opt)
         {
-            scratch_ = program_options_2::storage_name(opt, strings_);
+            scratch_ = program_options_2::storage_name(opt, config_);
             return m_.find(scratch_);
         }
         template<typename Option, long long I>
         decltype(auto) operator()(Option const & opt, hana::llong<I>)
         {
-            scratch_ = program_options_2::storage_name(opt, strings_);
+            scratch_ = program_options_2::storage_name(opt, config_);
             return m_[scratch_];
         }
 
     private:
         Map & m_;
         std::string scratch_;
-        customizable_strings const & strings_;
+        configuration const & config_;
     };
 
     template<typename Map>
     struct map_lookup<Map, std::string_view>
     {
-        map_lookup(Map & m, customizable_strings const & strings) :
-            m_(m), strings_(strings)
+        map_lookup(Map & m, configuration const & config) :
+            m_(m), config_(config)
         {}
         template<typename Option>
         auto find(Option const & opt)
         {
-            return m_.find(program_options_2::storage_name(opt, strings_));
+            return m_.find(program_options_2::storage_name(opt, config_));
         }
         template<typename Option, long long I>
         decltype(auto) operator()(Option const & opt, hana::llong<I>)
         {
-            return m_[program_options_2::storage_name(opt, strings_)];
+            return m_[program_options_2::storage_name(opt, config_)];
         }
 
     private:
         Map & m_;
-        customizable_strings const & strings_;
+        configuration const & config_;
     };
 
     template<typename OptionsMap>
@@ -1213,7 +1209,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         typename... Options>
     parse_option_result parse_options_into_map(
         OptionsMap & result,
-        customizable_strings const & strings,
+        configuration const & config,
         bool deserializing,
         Args const & args,
         std::basic_string_view<Char> program_desc,
@@ -1235,9 +1231,9 @@ namespace boost { namespace program_options_2 { namespace detail {
 
         parse_contexts_vec const parse_contexts;
         auto const retval = detail::parse_options_into(
-            map_lookup<OptionsMap>(result, strings),
+            map_lookup<OptionsMap>(result, config),
             next_positional,
-            strings,
+            config,
             deserializing,
             true,
             argv0,
@@ -1264,7 +1260,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         typename... Options2>
     parse_option_result parse_commands_in_tuple(
         OptionsMap & map,
-        customizable_strings const & strings,
+        configuration const & config,
         names_view help_names_view,
         std::basic_string_view<Char> argv0,
         ArgsIter & first,
@@ -1298,7 +1294,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 #endif
             detail::print_help_and_exit(
                 0,
-                strings,
+                config,
                 argv0,
                 program_desc,
                 os,
@@ -1345,9 +1341,9 @@ namespace boost { namespace program_options_2 { namespace detail {
                               no_help,
                               options_tuple](int & next_positional) {
                                  return detail::parse_options_into(
-                                     map_lookup<OptionsMap>(map, strings),
+                                     map_lookup<OptionsMap>(map, config),
                                      next_positional,
-                                     strings,
+                                     config,
                                      false,
                                      !has_subcommands_,
                                      argv0,
@@ -1361,14 +1357,14 @@ namespace boost { namespace program_options_2 { namespace detail {
                                      parse_contexts,
                                      opts...);
                              },
-                             [&strings, options_tuple](
+                             [&config, options_tuple](
                                  std::ostringstream & oss,
                                  int first_column,
                                  int current_width) {
                                  hana::for_each(
                                      options_tuple, [&](auto const & opt) {
                                          current_width = detail::print_option(
-                                             strings,
+                                             config,
                                              oss,
                                              opt,
                                              first_column,
@@ -1377,7 +1373,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                                  return current_width;
                              },
                              [argv0,
-                              &strings,
+                              &config,
                               opt_tuple = printing_options_tuple](
                                  bool print_commands,
                                  all_printed_sections & printed_sections,
@@ -1387,7 +1383,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                                      opt_tuple, [&](auto const & opt) {
                                          detail::print_post_synopsis_option(
                                              argv0,
-                                             strings,
+                                             config,
                                              opt,
                                              print_commands,
                                              printed_sections,
@@ -1397,7 +1393,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                              },
                              has_subcommands_
                                  ? std::string(
-                                       strings.next_subcommand_placeholder_text)
+                                       config.next_subcommand_placeholder_text)
                                  : std::string(),
                              has_subcommands_});
                         if (parse_contexts.size() == 2u && has_subcommands_) {
@@ -1408,7 +1404,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                             // adjust the COMMAND... text
                             parse_contexts[0].commands_synopsis_text_ += ' ';
                             parse_contexts[0].commands_synopsis_text_ +=
-                                strings.next_subcommand_placeholder_text;
+                                config.next_subcommand_placeholder_text;
                         }
 #if BOOST_PROGRAM_OPTIONS_2_INSTRUMENT_COMMAND_PARSING
                         std::cout << "parse_commands_in_tuple(): "
@@ -1425,7 +1421,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                                 });
                             child_result = detail::parse_commands_in_tuple(
                                 map,
-                                strings,
+                                config,
                                 help_names_view,
                                 argv0,
                                 first,
@@ -1453,7 +1449,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         // option.
         if (no_help && !parse_contexts.back().has_subcommands_ &&
             detail::argv_contains_default_help_flag(
-                strings, std::ranges::subrange(first, last))) {
+                config, std::ranges::subrange(first, last))) {
 #if BOOST_PROGRAM_OPTIONS_2_INSTRUMENT_COMMAND_PARSING
             std::cout << "parse_commands_in_tuple(): "
                          "detail::print_help_for_command_and_exit()"
@@ -1461,7 +1457,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 #endif
             detail::print_help_and_exit(
                 0,
-                strings,
+                config,
                 argv0,
                 program_desc,
                 os,
@@ -1489,7 +1485,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         typename... Options>
     void parse_commands(
         OptionsMap & map,
-        customizable_strings const & strings,
+        configuration const & config,
         Args const & args,
         std::basic_string_view<Char> program_desc,
         std::basic_ostream<Char> & os,
@@ -1499,7 +1495,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         auto opt_tuple = detail::make_opt_tuple(opts...);
 
         auto const default_help_names_view =
-            names_view(strings.default_help_names);
+            names_view(config.default_help_names);
         auto const opt_names_view = detail::help_option(opts...);
         auto const help_names_view =
             opt_names_view ? *opt_names_view : default_help_names_view;
@@ -1528,9 +1524,9 @@ namespace boost { namespace program_options_2 { namespace detail {
              std::string_view{},
              [&, argv0, last, program_desc, no_help](int & next_positional) {
                  return detail::parse_options_into(
-                     map_lookup<OptionsMap>(map, strings),
+                     map_lookup<OptionsMap>(map, config),
                      next_positional,
-                     strings,
+                     config,
                      false,
                      false,
                      argv0,
@@ -1544,17 +1540,17 @@ namespace boost { namespace program_options_2 { namespace detail {
                      parse_contexts,
                      opts...);
              },
-             [&strings, &opt_tuple](
+             [&config, &opt_tuple](
                  std::ostringstream & oss,
                  int first_column,
                  int current_width) {
                  hana::for_each(opt_tuple, [&](auto const & opt) {
                      current_width = detail::print_option(
-                         strings, oss, opt, first_column, current_width);
+                         config, oss, opt, first_column, current_width);
                  });
                  return current_width;
              },
-             [argv0, &strings, &opt_tuple = printing_options_tuple](
+             [argv0, &config, &opt_tuple = printing_options_tuple](
                  bool print_commands,
                  all_printed_sections & printed_sections,
                  int & max_option_length,
@@ -1562,7 +1558,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                  hana::for_each(opt_tuple, [&](auto const & opt) {
                      detail::print_post_synopsis_option(
                          argv0,
-                         strings,
+                         config,
                          opt,
                          print_commands,
                          printed_sections,
@@ -1570,12 +1566,12 @@ namespace boost { namespace program_options_2 { namespace detail {
                          commands_printed);
                  });
              },
-             std::string(strings.top_subcommand_placeholder_text),
+             std::string(config.top_subcommand_placeholder_text),
              detail::contains_commands<Options...>()});
 
         parse_option_result parse_result = detail::parse_commands_in_tuple(
             map,
-            strings,
+            config,
             help_names_view,
             argv0,
             first,
@@ -1590,14 +1586,14 @@ namespace boost { namespace program_options_2 { namespace detail {
 
         auto fail = [&] {
             detail::print_parse_error(
-                strings,
+                config,
                 os,
                 parse_result.error,
                 std::basic_string_view<Char>());
             os << '\n';
             detail::print_help_and_exit(
                 1,
-                strings,
+                config,
                 argv0,
                 program_desc,
                 os,

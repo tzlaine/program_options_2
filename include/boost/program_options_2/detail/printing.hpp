@@ -82,11 +82,11 @@ namespace boost { namespace program_options_2 { namespace detail {
     }
 
     inline option<option_kind::argument, void>
-    default_help(customizable_strings const & strings)
+    default_help(configuration const & config)
     {
         return {
-            strings.default_help_names,
-            strings.help_description,
+            config.default_help_names,
+            config.help_description,
             action_kind::help,
             0};
     }
@@ -221,7 +221,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Stream, typename Option>
     int print_option(
-        customizable_strings const & strings,
+        configuration const & config,
         Stream & os,
         Option const & opt,
         int first_column,
@@ -251,24 +251,24 @@ namespace boost { namespace program_options_2 { namespace detail {
                     oss << text::as_utf8(name);
                 }
             }
-        } else if (detail::positional(opt, strings)) {
+        } else if (detail::positional(opt, config)) {
             detail::print_args(oss, opt.names, opt, false);
         } else if (opt.action == action_kind::count) {
             auto const shortest_name =
-                detail::first_short_name(opt.names, strings);
+                detail::first_short_name(opt.names, config);
             auto const trimmed_name =
-                detail::trim_leading_dashes(shortest_name, strings);
+                detail::trim_leading_dashes(shortest_name, config);
             std::string_view close = "...]";
             oss << text::as_utf8(shortest_name) << '['
                 << text::as_utf8(trimmed_name)
                 << text::as_utf8(close);
         } else {
             auto const shortest_name =
-                detail::first_short_name(opt.names, strings);
+                detail::first_short_name(opt.names, config);
             oss << text::as_utf8(shortest_name);
             detail::print_args(
                 oss,
-                detail::trim_leading_dashes(shortest_name, strings),
+                detail::trim_leading_dashes(shortest_name, config),
                 opt,
                 true);
         }
@@ -289,7 +289,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         typename Func,
         typename... Options>
     int print_option(
-        customizable_strings const & strings,
+        configuration const & config,
         Stream & os,
         option_group<
             MutuallyExclusive,
@@ -323,7 +323,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         } else if constexpr (opt.mutually_exclusive) {
             hana::for_each(opt.options, [&](auto const & opt) {
                 current_width = detail::print_option(
-                    strings,
+                    config,
                     os,
                     opt,
                     first_column,
@@ -335,7 +335,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         } else { // named group
             hana::for_each(opt.options, [&](auto const & opt) {
                 current_width = detail::print_option(
-                    strings,
+                    config,
                     os,
                     opt,
                     first_column,
@@ -366,7 +366,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
     template<typename Char, typename... Options>
     void print_help_synopsis(
-        customizable_strings const & strings,
+        configuration const & config,
         std::ostringstream & os,
         std::basic_string_view<Char> prog,
         std::basic_string_view<Char> prog_desc,
@@ -376,9 +376,9 @@ namespace boost { namespace program_options_2 { namespace detail {
     {
         auto const opt_tuple = detail::make_opt_tuple_for_printing(opts...);
 
-        os << text::as_utf8(strings.usage_text) << ' ';
+        os << text::as_utf8(config.usage_text) << ' ';
         int const usage_colon_width =
-            detail::estimated_width(strings.usage_text);
+            detail::estimated_width(config.usage_text);
         int const prog_width =
             detail::print_prog_and_commands(os, prog, parse_contexts);
 
@@ -390,11 +390,11 @@ namespace boost { namespace program_options_2 { namespace detail {
 
         auto print_opt = [&](auto const & opt) {
             current_width = detail::print_option(
-                strings, os, opt, first_column, current_width);
+                config, os, opt, first_column, current_width);
         };
 
         if (no_help)
-            print_opt(detail::default_help(strings));
+            print_opt(detail::default_help(config));
 
         if (parse_contexts.empty()) {
             hana::for_each(opt_tuple, print_opt);
@@ -430,10 +430,6 @@ namespace boost { namespace program_options_2 { namespace detail {
         }
     }
 
-    // This is the minimum allowed gap between the options and their
-    // descriptions.
-    constexpr int min_help_column_gap = 2;
-
     template<typename Stream, typename... Options>
     void print_wrapped_column(Stream & os, std::string_view str, int min_column)
     {
@@ -466,11 +462,11 @@ namespace boost { namespace program_options_2 { namespace detail {
     {
         for (auto const & name_and_desc : names_and_descs) {
             os << text::as_utf8(name_and_desc.printed_names);
-            int const limit = description_column - min_help_column_gap;
+            int const limit = description_column - 2/*min_help_column_gap*/;
             int const needed_spacing = name_and_desc.estimated_width <= limit
                                            ? limit -
                                                  name_and_desc.estimated_width +
-                                                 min_help_column_gap
+                                                 2/*min_help_column_gap*/
                                            : description_column;
             if (needed_spacing == description_column)
                 os << '\n';
@@ -489,7 +485,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     template<typename Option>
     void print_post_synopsis_option(
         std::string_view argv0,
-        customizable_strings const & strings,
+        configuration const & config,
         Option const & opt,
         bool print_commands,
         all_printed_sections & printed_sections,
@@ -505,7 +501,7 @@ namespace boost { namespace program_options_2 { namespace detail {
                 no_value>;
 
             printed_section_vec * vec_ptr =
-                detail::positional(curr_opt, strings)
+                detail::positional(curr_opt, config)
                     ? &printed_sections[0].second
                     : &printed_sections[1].second;
             if constexpr (have_parent) {
@@ -529,7 +525,7 @@ namespace boost { namespace program_options_2 { namespace detail {
 
             std::ostringstream names_oss;
             detail::print_option(
-                strings, names_oss, curr_opt, first_column, 0, INT_MAX, true);
+                config, names_oss, curr_opt, first_column, 0, INT_MAX, true);
             std::ostringstream desc_oss;
             desc_oss << curr_opt.help_text;
 
@@ -549,9 +545,9 @@ namespace boost { namespace program_options_2 { namespace detail {
                             if (first) {
                                 detail::print_placeholder_string(
                                     desc_oss,
-                                    strings.mutually_exclusive_begin,
+                                    config.mutually_exclusive_begin,
                                     program_options_2::storage_name(
-                                        opt, strings),
+                                        opt, config),
                                     {},
                                     false);
                                 first = false;
@@ -560,24 +556,24 @@ namespace boost { namespace program_options_2 { namespace detail {
                                 hana::size(parent_opt.options)) {
                                 detail::print_placeholder_string(
                                     desc_oss,
-                                    strings.mutually_exclusive_continue_final,
+                                    config.mutually_exclusive_continue_final,
                                     program_options_2::storage_name(
-                                        opt, strings),
+                                        opt, config),
                                     {},
                                     false);
                             } else {
                                 detail::print_placeholder_string(
                                     desc_oss,
-                                    strings.mutually_exclusive_continue,
+                                    config.mutually_exclusive_continue,
                                     program_options_2::storage_name(
-                                        opt, strings),
+                                        opt, config),
                                     {},
                                     false);
                             }
                             ++num_printed;
                             return i_plus_1;
                         });
-                    desc_oss << strings.mutually_exclusive_end;
+                    desc_oss << config.mutually_exclusive_end;
                 }
             }
 
@@ -629,7 +625,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     template<typename... Options>
     void print_help_post_synopsis(
         std::string_view argv0,
-        customizable_strings const & strings,
+        configuration const & config,
         std::ostringstream & os,
         bool no_help,
         parse_contexts_vec const & parse_contexts,
@@ -642,8 +638,8 @@ namespace boost { namespace program_options_2 { namespace detail {
         if (no_help) {
             detail::print_post_synopsis_option(
                 argv0,
-                strings,
-                detail::default_help(strings),
+                config,
+                detail::default_help(config),
                 true,
                 printed_sections,
                 max_option_length,
@@ -655,7 +651,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             hana::for_each(opt_tuple, [&](auto const & opt) {
                 detail::print_post_synopsis_option(
                     argv0,
-                    strings,
+                    config,
                     opt,
                     true,
                     printed_sections,
@@ -678,12 +674,12 @@ namespace boost { namespace program_options_2 { namespace detail {
         // max_option_length includes a 2-space initial sequence, which
         // acts as an indent.
         int const description_column = (std::min)(
-            max_option_length + min_help_column_gap, max_option_col_width);
+            max_option_length + 2/*min_help_column_gap*/, max_option_col_width);
 
         if (commands_printed) {
             printed_section_vec & printed_commands = printed_sections[2].second;
             os << '\n'
-               << text::as_utf8(strings.commands_section_text)
+               << text::as_utf8(config.commands_section_text)
                << '\n';
             detail::print_options_and_descs(
                 os, printed_commands, description_column);
@@ -693,7 +689,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             if (!printed_positionals.empty()) {
                 os << '\n'
                    << text::as_utf8(
-                          strings.positional_section_text)
+                          config.positional_section_text)
                    << '\n';
                 detail::print_options_and_descs(
                     os, printed_positionals, description_column);
@@ -704,7 +700,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             if (!printed_arguments.empty()) {
                 os << '\n'
                    << text::as_utf8(
-                          strings.optional_section_text)
+                          config.optional_section_text)
                    << '\n';
                 detail::print_options_and_descs(
                     os, printed_arguments, description_column);
@@ -725,27 +721,27 @@ namespace boost { namespace program_options_2 { namespace detail {
             auto const help = detail::help_option(opts...);
             detail::print_placeholder_string(
                 os,
-                strings.command_help_note,
+                config.command_help_note,
                 argv0,
                 help ? *help->begin()
                      : detail::first_short_name(
-                           strings.default_help_names, strings),
+                           config.default_help_names, config),
                 true);
         } else if (
-            !strings.response_file_note.empty() &&
+            !config.response_file_note.empty() &&
             detail::no_response_file_option(opts...)) {
             os << '\n'
-               << text::as_utf8(strings.response_file_note)
+               << text::as_utf8(config.response_file_note)
                << '\n';
         }
 
-        if (!strings.epilog.empty())
-            os << '\n' << text::as_utf8(strings.epilog) << '\n';
+        if (!config.epilog.empty())
+            os << '\n' << text::as_utf8(config.epilog) << '\n';
     }
 
     template<typename Char, typename... Options>
     void print_help(
-        customizable_strings const & strings,
+        configuration const & config,
         std::basic_ostream<Char> & os,
         std::basic_string_view<Char> argv0,
         std::basic_string_view<Char> desc,
@@ -755,7 +751,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     {
         std::ostringstream oss;
         detail::print_help_synopsis(
-            strings,
+            config,
             oss,
             detail::program_name(argv0),
             desc,
@@ -763,7 +759,7 @@ namespace boost { namespace program_options_2 { namespace detail {
             parse_contexts,
             opts...);
         detail::print_help_post_synopsis(
-            argv0, strings, oss, no_help, parse_contexts, opts...);
+            argv0, config, oss, no_help, parse_contexts, opts...);
         auto const str = std::move(oss).str();
         for (auto const & range : text::bidirectional_subranges(
                  text::as_utf32(str))) {
@@ -774,7 +770,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     template<typename Char, typename... Options>
     void print_help_and_exit(
         int exit_code,
-        customizable_strings const & strings,
+        configuration const & config,
         std::basic_string_view<Char> argv0,
         std::basic_string_view<Char> program_desc,
         std::basic_ostream<Char> & os,
@@ -783,7 +779,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         Options const &... opts)
     {
         detail::print_help(
-            strings, os, argv0, program_desc, no_help, parse_contexts, opts...);
+            config, os, argv0, program_desc, no_help, parse_contexts, opts...);
 #ifdef BOOST_PROGRAM_OPTIONS_2_TESTING
         throw 0;
 #endif

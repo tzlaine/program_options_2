@@ -119,9 +119,9 @@ namespace boost { namespace program_options_2 {
     auto path(
         detail::option<Kind, T, Value, Required, Choices, ChoiceType, no_value>
             opt,
-        customizable_strings const & strings = customizable_strings{})
+        configuration const & config = configuration{})
     {
-        auto error_str = strings.path_not_found;
+        auto error_str = config.path_not_found;
         std::string scratch;
         auto f = [error_str, scratch](auto sv) mutable {
             namespace fs = std::filesystem;
@@ -149,10 +149,10 @@ namespace boost { namespace program_options_2 {
     auto file(
         detail::option<Kind, T, Value, Required, Choices, ChoiceType, no_value>
             opt,
-        customizable_strings const & strings = customizable_strings{})
+        configuration const & config = configuration{})
     {
-        auto not_found_str = strings.file_not_found;
-        auto not_a_file_str = strings.found_directory_not_file;
+        auto not_found_str = config.file_not_found;
+        auto not_a_file_str = config.found_directory_not_file;
         std::string scratch;
         auto f = [not_found_str, not_a_file_str, scratch](auto sv) mutable {
             namespace fs = std::filesystem;
@@ -182,10 +182,10 @@ namespace boost { namespace program_options_2 {
     auto directory(
         detail::option<Kind, T, Value, Required, Choices, ChoiceType, no_value>
             opt,
-        customizable_strings const & strings = customizable_strings{})
+        configuration const & config = configuration{})
     {
-        auto not_found_str = strings.directory_not_found;
-        auto not_a_dir_str = strings.found_file_not_directory;
+        auto not_found_str = config.directory_not_found;
+        auto not_a_dir_str = config.found_file_not_directory;
         std::string scratch;
         auto f = [not_found_str, not_a_dir_str, scratch](auto sv) mutable {
             namespace fs = std::filesystem;

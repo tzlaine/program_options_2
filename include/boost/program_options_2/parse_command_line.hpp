@@ -14,6 +14,11 @@
 #include <boost/program_options_2/detail/parsing.hpp>
 #include <boost/program_options_2/decorators.hpp>
 
+#include <boost/optional.hpp>
+
+#include <meta>
+#include <debugging>
+
 
 namespace boost { namespace program_options_2 {
 
@@ -35,20 +40,20 @@ namespace boost { namespace program_options_2 {
         Args const & args,
         std::string_view program_desc,
         std::ostream & os,
-        customizable_strings const & strings,
+        configuration const & config,
         Option opt,
         Options... opts)
     {
         BOOST_ASSERT(args.begin() != args.end());
-        detail::check_options(strings, opt, opts...);
+        detail::check_options(config, opt, opts...);
 
         bool const no_help = detail::no_help_option(opt, opts...);
 
-        if (no_help && detail::argv_contains_default_help_flag(strings, args)) {
+        if (no_help && detail::argv_contains_default_help_flag(config, args)) {
             detail::parse_contexts_vec const parse_contexts;
             detail::print_help_and_exit(
                 0,
-                strings,
+                config,
                 *args.begin(),
                 program_desc,
                 os,
@@ -59,7 +64,7 @@ namespace boost { namespace program_options_2 {
         }
 
         return detail::parse_options_as_tuple(
-            strings, args, program_desc, os, no_help, opt, opts...);
+            config, args, program_desc, os, no_help, opt, opts...);
     }
 
     /** Parse `args` for the options `opt, opts...`, and return a tuple that
@@ -82,7 +87,7 @@ namespace boost { namespace program_options_2 {
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            args, program_desc, os, customizable_strings{}, opt, opts...);
+            args, program_desc, os, configuration{}, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and return
@@ -99,12 +104,12 @@ namespace boost { namespace program_options_2 {
         char const ** argv,
         std::string_view program_desc,
         std::ostream & os,
-        customizable_strings const & strings,
+        configuration const & config,
         Option opt,
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            arg_view(argc, argv), program_desc, os, strings, opt, opts...);
+            arg_view(argc, argv), program_desc, os, config, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and return
@@ -128,7 +133,7 @@ namespace boost { namespace program_options_2 {
             arg_view(argc, argv),
             program_desc,
             os,
-            customizable_strings{},
+            configuration{},
             opt,
             opts...);
     }
@@ -153,25 +158,25 @@ namespace boost { namespace program_options_2 {
         OptionsMap & map,
         std::string_view program_desc,
         std::ostream & os,
-        customizable_strings const & strings,
+        configuration const & config,
         Option opt,
         Options... opts)
     {
         BOOST_ASSERT(args.begin() != args.end());
-        detail::check_options(strings, opt, opts...);
+        detail::check_options(config, opt, opts...);
 
         if constexpr (detail::contains_commands<Option, Options...>()) {
             detail::parse_commands(
-                map, strings, args, program_desc, os, true, opt, opts...);
+                map, config, args, program_desc, os, true, opt, opts...);
         } else {
             bool const no_help = detail::no_help_option(opt, opts...);
 
             detail::parse_contexts_vec const parse_contexts;
             if (no_help &&
-                detail::argv_contains_default_help_flag(strings, args)) {
+                detail::argv_contains_default_help_flag(config, args)) {
                 detail::print_help_and_exit(
                     0,
-                    strings,
+                    config,
                     *args.begin(),
                     program_desc,
                     os,
@@ -183,7 +188,7 @@ namespace boost { namespace program_options_2 {
 
             detail::parse_options_into_map(
                 map,
-                strings,
+                config,
                 false,
                 args,
                 program_desc,
@@ -215,7 +220,7 @@ namespace boost { namespace program_options_2 {
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            args, map, program_desc, os, customizable_strings{}, opt, opts...);
+            args, map, program_desc, os, configuration{}, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and place
@@ -234,12 +239,12 @@ namespace boost { namespace program_options_2 {
         OptionsMap & map,
         std::string_view program_desc,
         std::ostream & os,
-        customizable_strings const & strings,
+        configuration const & config,
         Option opt,
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            arg_view(argc, argv), map, program_desc, os, strings, opt, opts...);
+            arg_view(argc, argv), map, program_desc, os, config, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and place
@@ -266,7 +271,7 @@ namespace boost { namespace program_options_2 {
             map,
             program_desc,
             os,
-            customizable_strings{},
+            configuration{},
             opt,
             opts...);
     }
@@ -293,22 +298,22 @@ namespace boost { namespace program_options_2 {
         Args const & args,
         std::wstring_view program_desc,
         std::wostream & os,
-        customizable_strings const & strings,
+        configuration const & config,
         Option opt,
         Options... opts)
     {
         BOOST_ASSERT(args.begin() != args.end());
-        detail::check_options(strings, opt, opts...);
+        detail::check_options(config, opt, opts...);
 
         bool const no_help = detail::no_help_option(opt, opts...);
 
-        if (no_help && detail::argv_contains_default_help_flag(strings, args)) {
+        if (no_help && detail::argv_contains_default_help_flag(config, args)) {
             detail::print_help_and_exit(
-                0, strings, args.front(), program_desc, os, true, opt, opts...);
+                0, config, args.front(), program_desc, os, true, opt, opts...);
         }
 
         return detail::parse_options_as_tuple(
-            strings, args, program_desc, os, no_help, opt, opts...);
+            config, args, program_desc, os, no_help, opt, opts...);
     }
 
     /** Parse `args` for the options `opt, opts...`, and return a tuple that
@@ -332,7 +337,7 @@ namespace boost { namespace program_options_2 {
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            args, program_desc, os, customizable_strings{}, opt, opts...);
+            args, program_desc, os, configuration{}, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and return
@@ -349,13 +354,13 @@ namespace boost { namespace program_options_2 {
         int argc,
         wchar_t const ** argv,
         std::wstring_view program_desc,
-        customizable_strings const & strings,
+        configuration const & config,
         std::wostream & os,
         Option opt,
         Options... opts)
     {
         return program_options_2::parse_command_line(
-            arg_view(argc, argv), program_desc, os, strings, opt, opts...);
+            arg_view(argc, argv), program_desc, os, config, opt, opts...);
     }
 
     /** Parse `[argv, argv + argc)` for the options `opt, opts...`, and return
@@ -380,14 +385,12 @@ namespace boost { namespace program_options_2 {
             arg_view(argc, argv),
             program_desc,
             os,
-            customizable_strings{},
+            configuration{},
             opt,
             opts...);
     }
 
 
-
-    // TODO: map overloads.
 
 #endif
 

@@ -23,8 +23,8 @@ namespace boost { namespace program_options_2 {
 
         \note When you customize the `short_option_prefix`,
         `long_option_prefix`, or `response_file_prefix` members of
-        `customizable_strings`, you must pass your custom
-        `customizable_strings` here, even thought it is possible to call this
+        `configuration`, you must pass your custom
+        `configuration` here, even thought it is possible to call this
         function without it.  If you fail to do this, the value returned by
         this function is very likely to be wrong.*/
     template<
@@ -44,14 +44,14 @@ namespace boost { namespace program_options_2 {
             Choices,
             ChoiceType,
             Validator> const & opt,
-        customizable_strings const & strings)
+        configuration const & config)
     {
         auto const name = detail::first_name_prefer(
-            opt.names, [&strings](std::string_view sv) {
-                return detail::positional(sv, strings) ||
-                       detail::long_(sv, strings);
+            opt.names, [&config](std::string_view sv) {
+                return detail::positional(sv, config) ||
+                       detail::long_(sv, config);
             });
-        return detail::trim_leading_dashes(name, strings);
+        return detail::trim_leading_dashes(name, config);
     }
 
     /** The kinds of results that can occur when saving options. */
@@ -155,7 +155,7 @@ namespace boost { namespace program_options_2 {
     template<options_map OptionsMap, typename... Options>
     void save_response_file(
         std::string_view filename,
-        customizable_strings const & strings,
+        configuration const & config,
         OptionsMap const & m,
         Options const &... opts)
     {
@@ -167,7 +167,7 @@ namespace boost { namespace program_options_2 {
 
         ofs << std::boolalpha;
 
-        detail::map_lookup<OptionsMap const> lookup(m, strings);
+        detail::map_lookup<OptionsMap const> lookup(m, config);
         auto const opt_tuple = detail::make_opt_tuple(opts...);
         hana::for_each(opt_tuple, [&](auto const & opt) {
             using opt_type = std::remove_cvref_t<decltype(opt)>;
@@ -180,8 +180,8 @@ namespace boost { namespace program_options_2 {
             try {
                 type const & value =
                     program_options_2::any_cast<type const &>(it->second);
-                if (!detail::positional(opt, strings))
-                    ofs << detail::first_long_name(opt.names, strings) << ' ';
+                if (!detail::positional(opt, config))
+                    ofs << detail::first_long_name(opt.names, config) << ' ';
                 if constexpr (insertable<type>) {
                     bool first = true;
                     for (auto const & x : value) {
@@ -236,7 +236,7 @@ namespace boost { namespace program_options_2 {
         std::ostringstream oss;
         auto const parse_result = detail::parse_options_into_map(
             m,
-            customizable_strings{},
+            configuration{},
             true,
             detail::response_file_arg_view(ifs),
             std::string_view{},
@@ -514,8 +514,8 @@ namespace boost { namespace program_options_2 {
 
         \note When you customize the `short_option_prefix`,
         `long_option_prefix`, or `response_file_prefix` members of
-        `customizable_strings`, you must pass your custom
-        `customizable_strings` here, even thought it is possible to call
+        `configuration`, you must pass your custom
+        `configuration` here, even thought it is possible to call
         another overload of this function without it.  If you fail to do this,
         the values saved by this function are very likely to be unparseable by
         the rest of your program.
@@ -525,7 +525,7 @@ namespace boost { namespace program_options_2 {
     void save_json_file(
         std::string_view filename,
         OptionsMap const & m,
-        customizable_strings const & strings,
+        configuration const & config,
         Options const &... opts)
     {
         std::ofstream ofs(filename.data());
@@ -537,7 +537,7 @@ namespace boost { namespace program_options_2 {
         ofs << std::boolalpha;
         ofs << "{\n";
 
-        detail::map_lookup<OptionsMap const> lookup(m, strings);
+        detail::map_lookup<OptionsMap const> lookup(m, config);
         auto const opt_tuple = detail::make_opt_tuple(opts...);
         bool first_opt = true;
         hana::for_each(opt_tuple, [&](auto const & opt) {
@@ -554,7 +554,7 @@ namespace boost { namespace program_options_2 {
                 if (!first_opt)
                     ofs << ",\n";
                 first_opt = false;
-                ofs << "    \"" << detail::first_long_name(opt.names, strings)
+                ofs << "    \"" << detail::first_long_name(opt.names, config)
                     << "\":";
                 if constexpr (insertable<type>) {
                     bool first_arg = true;
@@ -594,9 +594,9 @@ namespace boost { namespace program_options_2 {
 
         \note When you customize the `short_option_prefix`,
         `long_option_prefix`, or `response_file_prefix` members of
-        `customizable_strings`, you must call the overload of this function
-        that takes a `customizable_strings`, and pass your custom
-        `customizable_strings` there.  If you fail to do this, the values
+        `configuration`, you must call the overload of this function
+        that takes a `configuration`, and pass your custom
+        `configuration` there.  If you fail to do this, the values
         saved by this function are very likely to be unparseable by the rest
         of your program.
 
@@ -608,7 +608,7 @@ namespace boost { namespace program_options_2 {
         Options const &... opts)
     {
         program_options_2::save_json_file(
-            filename, customizable_strings{}, m, opts...);
+            filename, configuration{}, m, opts...);
     }
 
     /** Loads the options in the JSON-formatted file `filename`, expecting to
@@ -666,7 +666,7 @@ namespace boost { namespace program_options_2 {
         std::ostringstream oss;
         auto const parse_result = detail::parse_options_into_map(
             m,
-            customizable_strings{},
+            configuration{},
             true,
             args,
             std::string_view{},

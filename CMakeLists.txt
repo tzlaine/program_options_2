@@ -40,10 +40,10 @@ set(USE_UBSAN false CACHE BOOL "Set to true to enable -fsanitize=undefined when 
 if (USE_ASAN AND USE_UBSAN)
     message(FATAL_ERROR "USE_ASAN and USE_UBSAN must not be enabled at the same time")
 elseif (USE_ASAN)
-    set(compile_flags -fsanitize=address)
+    set(compile_flags -fsanitize=address -fno-omit-frame-pointer)
     set(link_flags -fsanitize=address)
 elseif (USE_UBSAN)
-    set(compile_flags -fsanitize=undefined)
+    set(compile_flags -fsanitize=undefined -fno-omit-frame-pointer)
     set(link_flags -fsanitize=undefined)
 endif()
 
@@ -61,4 +61,4 @@ target_compile_options(program_options_2 INTERFACE -freflection -std=c++29)
 # Subdirectories
 ##################################################
 add_subdirectory(test)
-add_subdirectory(example)
+# TODO add_subdirectory(example)
