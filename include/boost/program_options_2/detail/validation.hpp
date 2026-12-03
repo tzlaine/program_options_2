@@ -49,7 +49,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         detail::print_placeholder_string(
             oss, error_str, std::string_view(scratch));
         scratch = oss.str();
-        return {false, std::string_view(scratch)};
+        return {false, scratch};
     }
 
 }}}

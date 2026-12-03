@@ -94,60 +94,18 @@ namespace boost { namespace program_options_2 { namespace detail {
     template<typename T, typename... Choices>
     using choice_type_t = typename choice_type<T, Choices...>::type;
 
-    struct names_iter : stl_interfaces::proxy_iterator_interface<
-                            std::forward_iterator_tag,
-                            std::string_view>
-    {
-        using sv_iterator = std::string_view::iterator;
-
-        names_iter() = default;
-        names_iter(sv_iterator it) : it_(it), last_(it) {}
-        names_iter(sv_iterator it, sv_iterator last) : it_(it), last_(last) {}
-
-        std::string_view operator*() const
-        {
-            sv_iterator last = std::find(it_, last_, ',');
-            BOOST_ASSERT(it_ != last_);
-            return {&*it_, std::size_t(last - it_)};
-        }
-        names_iter & operator++()
-        {
-            it_ = std::find(it_, last_, ',');
-            if (it_ != last_)
-                ++it_;
-            return *this;
-        }
-        friend bool operator==(names_iter lhs, names_iter rhs) noexcept
-        {
-            return lhs.it_ == rhs.it_;
-        }
-
-        using base_type = stl_interfaces::proxy_iterator_interface<
-            std::forward_iterator_tag,
-            std::string_view>;
-        using base_type::operator++;
-
-    private:
-        sv_iterator it_;
-        sv_iterator last_;
-    };
-
     struct names_view
     {
-        using iterator = names_iter;
-
-        names_view() = default;
-        names_view(std::string_view names) :
-            first_(names_iter(names.begin(), names.end())),
-            last_(names_iter(names.end()))
+        constexpr names_view(std::string_view names) :
+            base_(std::views::split(names, std::string_view(",")))
         {}
 
-        iterator begin() const { return first_; }
-        iterator end() const { return last_; }
+        constexpr auto begin() const { return base_.begin(); }
+        constexpr auto end() const { return base_.end(); }
 
     private:
-        iterator first_;
-        iterator last_;
+        mutable decltype(std::views::split(
+            std::string_view(), std::string_view())) base_;
     };
 
     template<typename... Options>
@@ -222,7 +180,8 @@ namespace boost { namespace program_options_2 { namespace detail {
     std::string_view first_name_prefer(std::string_view names, Pred pred)
     {
         std::string_view prev_name;
-        for (auto sv : names_view(names)) {
+        for (auto sv_ : names_view(names)) {
+            auto const sv = std::string_view(sv_);
             if (pred(sv))
                 return sv;
             if (prev_name.empty())

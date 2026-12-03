@@ -14,8 +14,17 @@
 #include <boost/program_options_2/detail/parsing.hpp>
 #include <boost/program_options_2/decorators.hpp>
 
+#include <boost/optional.hpp>
+
+#include <meta>
+#include <debugging>
+
 
 namespace boost { namespace program_options_2 {
+
+    // TODO: Support a name string of ",-s", where "-s" is the short name, and
+    // the "," indicates that the long name is automatic (taken from the name
+    // in the code).
 
     // tuple overloads
 

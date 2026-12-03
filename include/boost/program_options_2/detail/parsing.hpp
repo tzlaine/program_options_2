@@ -283,7 +283,7 @@ namespace boost { namespace program_options_2 { namespace detail {
     void validate(
         Option const & opt,
         Attr const & attr,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (!std::is_same_v<
                           typename Option::validator_type,
@@ -349,7 +349,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         Option const & opt,
         Result & result,
         parse_option_error & error,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (detail::has_choices<Option>()) {
             return [&opt, &result, &error](auto & ctx) {
@@ -388,7 +388,7 @@ namespace boost { namespace program_options_2 { namespace detail {
         Option const & opt,
         Result & result,
         parse_option_error & error,
-        std::basic_string_view<Char> & validation_error)
+        std::basic_string<Char> & validation_error)
     {
         if constexpr (detail::has_choices<Option>()) {
             return detail::parser_for<Char, typename Option::choice_type>()

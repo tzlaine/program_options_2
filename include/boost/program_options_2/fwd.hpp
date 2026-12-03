@@ -76,6 +76,10 @@ namespace boost { namespace program_options_2 {
         std::string_view commands_section_text = "commands:";
         std::string_view default_help_names = "-h,--help";
         std::string_view help_description = "Print this help message and exit";
+        std::string_view version_description = "Print the version and exit";
+        std::string_view response_file_description =
+            "Load the given response file, and parse the options it contains; "
+            "'@file' works as well";
         std::string_view command_help_note =
             "\nUse '{} CMD {}' for help on command CMD.";
         std::string_view response_file_note =
@@ -92,7 +96,7 @@ namespace boost { namespace program_options_2 {
         std::string_view long_option_prefix = "--";
         std::string_view response_file_prefix = "@";
 
-        std::array<std::string_view, 8> parse_errors = {
+        std::array<std::string_view, 10> parse_errors = {
             {"error: unrecognized argument '{}'",
              "error: wrong number of arguments for '{}'",
              "error: cannot parse argument '{}'",
@@ -101,7 +105,9 @@ namespace boost { namespace program_options_2 {
              "error: one or more missing positional arguments, starting with "
              "'{}'",
              "error: '{}' may not be used with '{}'",
-             "error: expected a command"}};
+             "error: expected a command",
+             "error: non-repeatable option '{}' was repeated",
+             "error: command '{}' must not come before argument '{}'"}};
 
         // validation errors
         std::string_view path_not_found = "error: path '{}' not found";
@@ -120,7 +126,7 @@ namespace boost { namespace program_options_2 {
     struct validation_result
     {
         bool valid = true;
-        std::string_view error;
+        std::string error;
     };
 
     /** Represents the absence of a type in numerous places in
@@ -467,6 +473,8 @@ namespace boost { namespace program_options_2 {
             missing_positional,
             too_many_mutually_exclusives,
             expected_command,
+            repeated_option,
+            command_before_positional,
 
             // This one must come last, to match
             // customizable_strings::parse_errors.
@@ -479,10 +487,6 @@ namespace boost { namespace program_options_2 {
                 match_keep_parsing,
                 no_match_keep_parsing,
                 stop_parsing,
-
-                // In this one case, the current arg is the response file.  That
-                // is, it is not consumed within parse_option().
-                response_file
             };
 
             explicit operator bool() const { return next != stop_parsing; }

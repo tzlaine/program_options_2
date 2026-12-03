@@ -21,7 +21,8 @@ namespace boost { namespace program_options_2 {
         {
             if (detail::contains_ws(names))
                 return false;
-            for (auto name : detail::names_view(names)) {
+            for (auto name_ : detail::names_view(names)) {
+                auto const name = std::string_view(name_);
                 if (name == strings.short_option_prefix)
                     return false;
                 if (name == strings.long_option_prefix)
