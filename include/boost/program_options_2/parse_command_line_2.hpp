@@ -3113,37 +3113,6 @@ namespace boost::program_options_2 {
                         add_option(a, m_exclusive_groups);
                         set_primary_annotation("version");
                         BOOST_PROGRAM_OPTIONS_2_ANNOTATION("version()");
-#if 0
-                    } else if (type_of(a) == ^^v2_dtl::help) {
-                        // clang-format off
-                        auto const get_help_string_func =
-                            extract<v2_dtl::get_help_string_func_type>(
-                                substitute(
-                                    ^^v2_dtl::get_help_string_func,
-                                    {constant_of(a)}));
-                        // clang-format on
-                        help_string_function_type const help_string =
-                            get_help_string_func();
-                        if (help_string) {
-                            print_help_tokens = ^^{
-                              void _v2_dtl_print_help_string(
-                                  boost::program_options_2::
-                                      configuration const & config,
-                                  std::ostream & os,
-                                  std::string_view,
-                                  std::string_view,
-                                  boost::program_options_2::
-                                      commands_seen_vec const & commands_seen)
-                              {
-                                  os << $help_string(config, commands_seen);
-                              }
-                            };
-                        }
-                        help_specified = true;
-                        add_option(a, m_exclusive_groups);
-                        set_primary_annotation("help");
-                        BOOST_PROGRAM_OPTIONS_2_ANNOTATION("help()");
-#endif
                     } else if (type_of(a) == ^^v2_dtl::response_file) {
                         if ((m_type != dealias(^^std::string)) &&
                             (m_type != dealias(^^std::filesystem::path))) {
@@ -3592,75 +3561,6 @@ namespace boost::program_options_2 {
         std::ostream &,
         std::optional<configuration const &> = std::nullopt)
         -> parse_command_line<arg_view<Char>>;
-
-#if 0 // TODO
-    namespace detail {
-        // clang-format off
-        consteval bool is_formattable_type(std::meta::info i) {
-          return extract<bool>(substitute(^^std::formattable, {i}));
-        }
-
-        consteval void throw_unformattable(std::meta::info ty, std::meta::info member) {
-          std::string str = "debug_format: ";
-          str += display_string_of(ty);
-          str += "::";
-          str += identifier_of(member);
-          str += " is not formattable.";
-          throw std::invalid_argument(str);
-        }
-
-        struct debug_format {
-          consteval void on_complete(std::meta::info ty) const {
-            auto fmt_body = std::meta::list_builder();
-            fmt_body += ^^{
-              auto out = std::format_to(ctx.out(), "{}{{", ${display_string_of(ty)});
-            };
-
-            auto delim = [first=true, &fmt_body]() mutable {
-              if (not first) {
-                fmt_body += ^^{
-                  *out++ = ',';
-                  *out++ = ' ';
-                };
-              }
-              first = false;
-            };
-
-            auto unchecked = std::meta::access_context::unchecked();
-            for (auto nsdm : nonstatic_data_members_of(ty, unchecked)) {
-              if (!is_formattable_type(nsdm))
-                throw_unformattable(ty, nsdm);
-              delim();
-              fmt_body += ^^{
-                out = std::format_to(out,
-                  ${std::meta::str_lit(".", identifier_of(nsdm), "={}")},
-                  object.$nsdm
-                );
-              };
-            }
-
-            fmt_body += ^^{
-              *out++ = '}';
-              return out;
-            };
-
-            queue_injection(^^std, ^^{
-              template <>
-              struct formatter<$ty> {
-                constexpr auto parse(auto& ctx) { return ctx.begin(); }
-
-                auto format($ty const& object, auto& ctx) const {
-                  $fmt_body;
-                }
-              };
-            });
-          }
-        };
-        // clang-format om
-    }
-
-    inline constexpr detail::debug_format debug_format{};
-#endif
 }
 
 #endif
