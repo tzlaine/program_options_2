@@ -788,7 +788,7 @@ namespace boost::program_options_2 {
                 auto const arg_display_string =
                     v2_dtl::arg_display_string(opt.option);
                 if (arg_display_string) {
-                    retval = arg_display_string;
+                    retval += arg_display_string;
                 } else {
                     retval += config.to_placeholder
                                   ? config.to_placeholder(name)
@@ -1134,11 +1134,12 @@ namespace boost::program_options_2 {
 
             if (more_commands) {
                 std::string const names(config.command_placeholder_text);
-                print_opt(v2_dtl::phony_command_option(names));
+                print_opt(v2_dtl::phony_command_option(names), false);
             }
 
-            if (config.max_column_width <
-                current_width + v2_dtl::estimated_width(remainder_str)) {
+            if (!remainder_str.empty() &&
+                config.max_column_width <
+                    current_width + v2_dtl::estimated_width(remainder_str)) {
                 v2_dtl::newline_and_indent(remainder_str, first_column);
             }
             retval += remainder_str;

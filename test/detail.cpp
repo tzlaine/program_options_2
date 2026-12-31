@@ -11,7 +11,6 @@
 
 namespace po2 = boost::program_options_2;
 
-#if 0
 struct my_int
 {
     int i = 0;
@@ -297,7 +296,6 @@ TEST(v2_dtl, v2_dtl_separate_identifier_subparts_with)
             "ABC_Setting");
     }
 }
-#endif
 
 #define CONSTEVAL_TEST(e)                                                      \
     do {                                                                       \

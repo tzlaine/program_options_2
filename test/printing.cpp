@@ -12,7 +12,6 @@
 namespace po2 = boost::program_options_2;
 using sv = std::string_view;
 
-#if 0
 TEST(printing, detail_print_uppercase)
 {
     {
@@ -112,12 +111,6 @@ constexpr char const * f_str = "-f";
 
 constexpr char const * version_str = "--version";
 constexpr char const * v_str = "-v";
-
-constexpr char const * help_str = "--help";
-constexpr char const * h_str = "-h";
-
-constexpr char const * ayuda_str = "--ayuda";
-constexpr char const * a_str = "-a";
 
 constexpr char const * dash_bar_str = "--bar";
 constexpr char const * dash_baz_str = "--baz";
@@ -532,45 +525,6 @@ TEST(printing, print_option_other)
             config, o, 8, 8, po2::v2_dtl::max_col_width);
         EXPECT_EQ(result, " [-v]");
     }
-    {
-        auto const o = make_option<
-            std::string_view,
-            true,
-            false,
-            false,
-            std::array<char const *, 1>{h_str}>(po2::help("-h"));
-        auto const [result, _] = po2::v2_dtl::print_option(
-            config, o, 8, 8, po2::v2_dtl::max_col_width);
-        EXPECT_EQ(result, " [-h]");
-    }
-    {
-        auto const o = make_option<
-            std::string_view,
-            true,
-            false,
-            false,
-            std::array<char const *, 2>{a_str, ayuda_str}>(
-            po2::help("-a,--ayuda", ""));
-        auto const [result, _] = po2::v2_dtl::print_option(
-            config, o, 8, 8, po2::v2_dtl::max_col_width);
-        EXPECT_EQ(result, " [-a]");
-    }
-    {
-        auto get_help_str = [](po2::configuration const &,
-                               po2::commands_seen_vec const &) {
-            return std::string("Help message goes here.", "");
-        };
-        auto const o = make_option<
-            std::string_view,
-            true,
-            false,
-            false,
-            std::array<char const *, 2>{help_str, h_str}>(
-            po2::help().with_help_string(get_help_str));
-        auto const [result, _] = po2::v2_dtl::print_option(
-            config, o, 8, 8, po2::v2_dtl::max_col_width);
-        EXPECT_EQ(result, " [-h]");
-    }
 }
 
 struct sample
@@ -680,11 +634,6 @@ A program that does things.
     }
 }
 
-struct sample_w_help
-{
-    static constexpr bool _v2_dtl_help_specified = true;
-};
-
 TEST(printing, detail_print_help_post_synopsis)
 {
     std::string const exe = std::string("foo") + po2::v2_dtl::fs_sep + "bar";
@@ -703,7 +652,7 @@ TEST(printing, detail_print_help_post_synopsis)
         constexpr std::tuple<> no_commands;
         constexpr std::array<po2::v2_dtl::group, 0> no_groups;
         auto const result =
-            po2::v2_dtl::print_help_post_synopsis<sample_w_help>(
+            po2::v2_dtl::print_help_post_synopsis<sample>(
                 options,
                 no_commands,
                 po2::configuration{},
@@ -712,7 +661,10 @@ TEST(printing, detail_print_help_post_synopsis)
                 no_groups);
         EXPECT_EQ(result, R"(
 positional arguments:
-  foo  a positional arg
+  foo         a positional arg
+
+optional arguments:
+  -h, --help  Print this help message and exit
 
 response files:
   Use '@file' to load a file containing command line arguments.
@@ -759,7 +711,7 @@ response files:
         constexpr std::tuple<> no_commands;
         constexpr std::array<po2::v2_dtl::group, 0> no_groups;
         auto const result =
-            po2::v2_dtl::print_help_post_synopsis<sample_w_help>(
+            po2::v2_dtl::print_help_post_synopsis<sample>(
                 options,
                 no_commands,
                 po2::configuration{},
@@ -768,7 +720,8 @@ response files:
                 no_groups);
         EXPECT_EQ(result, R"(
 optional arguments:
-  --foo  an optional arg
+  -h, --help  Print this help message and exit
+  --foo       an optional arg
 
 response files:
   Use '@file' to load a file containing command line arguments.
@@ -869,32 +822,6 @@ struct[[= po2::cli]] simple_has_commands
     std::variant<simple_is_command_1, simple_is_command_2> command;
 };
 
-struct[[= po2::cli]] simple_has_commands_w_help
-{
-    // clang-format off
-    [[= po2::opt("a foo option")]]
-    int foo = 42;
-
-    [[= po2::mutually_exclusive_with("baz", "quux1", "quux2")]]
-    [[= po2::opt("a bar option")]]
-    std::optional<int> bar = 13;
-
-    [[= po2::opt("a baz option")]]
-    std::optional<int> baz;
-
-    [[= po2::opt("a quux1 option")]]
-    std::optional<int> quux1;
-
-    [[= po2::opt("a quux2 option")]]
-    std::optional<int> quux2;
-
-    [[= po2::help("-h")]]
-    int h = 42;
-    // clang-format on
-
-    std::variant<simple_is_command_1, simple_is_command_2> command;
-};
-
 TEST(printing, detail_print_help_synopsis_commands)
 {
     std::string const exe = std::string("foo") + po2::v2_dtl::fs_sep + "bar";
@@ -976,14 +903,15 @@ Use 'foo/bar CMD -h' for help on command CMD.
 
     {
         po2::commands_seen_vec commands_seen;
+        po2::configuration config{.help_names = "-h"};
         auto const result =
-            po2::v2_dtl::print_help_post_synopsis<simple_has_commands_w_help>(
-                simple_has_commands_w_help::_v2_dtl_get_options(),
-                simple_has_commands_w_help::_v2_dtl_get_commands(),
-                po2::configuration{},
+            po2::v2_dtl::print_help_post_synopsis<simple_has_commands>(
+                simple_has_commands::_v2_dtl_get_options(),
+                simple_has_commands::_v2_dtl_get_commands(),
+                config,
                 sv(exe),
                 commands_seen,
-                simple_has_commands_w_help::_v2_dtl_groups);
+                simple_has_commands::_v2_dtl_groups);
         EXPECT_EQ(result, R"(
 commands:
   cmd1     the first command
@@ -1011,13 +939,14 @@ Use 'foo/bar CMD -h' for help on command CMD.
         po2::commands_seen_vec commands_seen;
         commands_seen.push_back("cmd2");
         auto const result =
-            po2::v2_dtl::print_help_post_synopsis<simple_has_commands_w_help>(
-                simple_has_commands_w_help::_v2_dtl_get_options(),
-                simple_has_commands_w_help::_v2_dtl_get_commands(),
-                po2::configuration{.response_file_note = ""},
+            po2::v2_dtl::print_help_post_synopsis<simple_has_commands>(
+                simple_has_commands::_v2_dtl_get_options(),
+                simple_has_commands::_v2_dtl_get_commands(),
+                po2::configuration{
+                    .help_names = "-h", .response_file_note = ""},
                 sv(exe),
                 commands_seen,
-                simple_has_commands_w_help::_v2_dtl_groups);
+                simple_has_commands::_v2_dtl_groups);
         EXPECT_EQ(result, R"(
 positional arguments:
   FOO      a foo option
@@ -1036,7 +965,6 @@ group1:
 )");
     }
 }
-#endif
 
 struct[[= po2::cli]] many_args
 {
