@@ -4,7 +4,7 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // http://www.boost.org/LICENSE_1_0.txt)
 #define BOOST_PROGRAM_OPTIONS_2_TESTING
-#include <boost/program_options_2/parse_command_line_2.hpp>
+#include <boost/program_options_2/parse_command_line.hpp>
 
 #include "ill_formed.hpp"
 
@@ -31,7 +31,7 @@ namespace ns_1 {
         .help_description = "Print this jelp message"};
 }
 
-TEST(parse_command_line_2, custom_help_1_)
+TEST(parse_command_line, custom_help_1_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-j", "--iters", "4"});
@@ -100,7 +100,7 @@ struct[[= po2::cli.with_help_func(custom_help_string)]] custom_help_2
     // clang-format on
 };
 
-TEST(parse_command_line_2, custom_help_2_)
+TEST(parse_command_line, custom_help_2_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-j"});
@@ -129,7 +129,7 @@ struct[[= po2::cli]] one_option_1
     // clang-format on
 };
 
-TEST(parse_command_line_2, one_option_1_)
+TEST(parse_command_line, one_option_1_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-i", "9"});
@@ -192,7 +192,7 @@ struct[[= po2::cli]] one_option_2
     // clang-format on
 };
 
-TEST(parse_command_line_2, one_option_2_)
+TEST(parse_command_line, one_option_2_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-i", "9"});
@@ -237,7 +237,7 @@ struct[[= po2::cli]] one_option_3
     // clang-format on
 };
 
-TEST(parse_command_line_2, one_option_3_)
+TEST(parse_command_line, one_option_3_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-i", "9"});
@@ -272,7 +272,7 @@ struct[[= po2::cli]] one_option_4
     // clang-format on
 };
 
-TEST(parse_command_line_2, one_option_4_)
+TEST(parse_command_line, one_option_4_)
 {
     {
         std::vector<std::string> cl_args({"executable", "-i", "9"});
@@ -307,7 +307,7 @@ struct[[= po2::cli]] one_positional_option_1
     // clang-format on
 };
 
-TEST(parse_command_line_2, one_positional_option_1_)
+TEST(parse_command_line, one_positional_option_1_)
 {
     {
         std::vector<std::string> cl_args({"executable", "9"});
